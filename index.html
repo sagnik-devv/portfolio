@@ -165,6 +165,30 @@
             animation: swipeLeftMotion 1.3s ease-in-out infinite;
         }
 
+        /* LeetCode Active Streak Highlighting & Animations */
+        .lc-streak-cell {
+            position: relative;
+            outline: 2px solid #ea580c !important;
+            outline-offset: 1px;
+            box-shadow: 0 0 8px rgba(234, 88, 12, 0.7) !important;
+            z-index: 5;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .lc-streak-cell.lc-streak-pulse {
+            animation: lcStreakGlow 1.4s ease-in-out infinite;
+        }
+        @keyframes lcStreakGlow {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 8px rgba(234, 88, 12, 0.75);
+            }
+            50% {
+                transform: scale(1.4);
+                box-shadow: 0 0 16px rgba(234, 88, 12, 1);
+                outline-color: #f97316 !important;
+            }
+        }
+
         /* Mobile Game Canvases: prevent scroll interference and rubberbanding */
         canvas {
             touch-action: none;
@@ -297,10 +321,10 @@
         </div>
     </nav>
 
-    <section id="about" class="relative pt-20 pb-16 lg:pt-48 lg:pb-32 overflow-hidden bg-sky-breeze-gradient border-b border-charcoal-border">
+    <section id="about" class="relative pt-20 pb-16 lg:pt-48 lg:pb-32 overflow-x-clip bg-sky-breeze-gradient border-b border-charcoal-border">
         
-        <!-- Interactive Physics-Based Hanging Developer ID Card (Matter.js) -->
-        <div id="hero-hanging-card-wrapper" class="absolute inset-0 pointer-events-none z-20 overflow-hidden" aria-hidden="false">
+        <!-- Interactive Physics-Based Hanging Developer ID Card -->
+        <div id="hero-hanging-card-wrapper" class="absolute inset-0 pointer-events-none z-30 overflow-visible" aria-hidden="false">
             <canvas id="hero-lanyard-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
 
             <!-- Inline Ribbon Company Name Editor (Opens when clicking directly on the ribbon) -->
@@ -1565,9 +1589,22 @@
                     <p class="text-xs font-bold uppercase mb-1 text-gray-600"><i class="fas fa-trophy mr-1 text-amber-500"></i> Points</p>
                     <p class="text-xl font-bold" id="lc-points">58</p>
                 </div>
-                <div class="bg-canvas-white p-3 rounded-lg border-2 border-charcoal-border shadow-subtle-3">
-                    <p class="text-xs font-bold uppercase mb-1 text-gray-600"><i class="fas fa-layer-group mr-1"></i> Total Questions</p>
-                    <p class="text-xl font-bold" id="lc-total-questions">4,096</p>
+                <!-- Highlighted Streak Card -->
+                <div id="lc-streak-card" class="bg-gradient-to-br from-amber-100 via-orange-50 to-amber-200 p-3 rounded-lg border-2 border-charcoal-border shadow-subtle-3 hover:shadow-subtle hover:-translate-y-0.5 hover:rotate-1 transition-all cursor-pointer relative overflow-hidden group select-none" title="Click to highlight streak on activity calendar">
+                    <div class="absolute -top-3 -right-3 w-10 h-10 bg-orange-400/25 rounded-full blur-sm group-hover:scale-150 transition-transform"></div>
+                    <div class="flex items-center justify-between mb-1">
+                        <p class="text-xs font-bold uppercase text-orange-950 flex items-center gap-1">
+                            <span class="inline-block animate-bounce">🔥</span>
+                            <span>Streak</span>
+                        </p>
+                        <span class="px-1.5 py-0.2 rounded text-[8px] font-mono font-bold bg-accent-green text-midnight-ink border border-charcoal-border uppercase shadow-subtle-3">Active</span>
+                    </div>
+                    <p class="text-xl font-black text-midnight-ink flex items-baseline gap-1" id="lc-streak">
+                        5 <span class="text-xs font-bold text-gray-700">Days</span>
+                    </p>
+                    <p class="text-[9px] font-bold text-orange-800 mt-1 flex items-center gap-1">
+                        <i class="fas fa-crosshairs text-[8px] animate-pulse"></i> Click to view on grid
+                    </p>
                 </div>
                 <div class="bg-canvas-white p-3 rounded-lg border-2 border-charcoal-border shadow-subtle-3">
                     <p class="text-xs font-bold uppercase mb-1 text-gray-600"><i class="fas fa-percentage mr-1"></i> Acceptance</p>
@@ -1575,10 +1612,16 @@
                 </div>
             </div>
 
-            <!-- Activity Graph Placeholder -->
-            <div class="bg-canvas-white p-4 rounded-xl border-2 border-charcoal-border shadow-subtle mb-8 overflow-hidden">
-                <div class="flex justify-between items-center mb-4">
-                    <p class="text-sm font-bold uppercase"><i class="far fa-calendar-alt mr-2"></i> 2026 LEETCODE ACTIVITY</p>
+            <!-- Interactive Activity Graph Section -->
+            <div class="bg-canvas-white p-4 rounded-xl border-2 border-charcoal-border shadow-subtle mb-8 overflow-hidden relative" id="lc-activity-wrapper">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <p class="text-sm font-bold uppercase"><i class="far fa-calendar-alt mr-1.5"></i> 2026 LEETCODE ACTIVITY</p>
+                        <button type="button" id="lc-grid-streak-pill" class="inline-flex items-center gap-1 px-2.5 py-0.5 bg-highlight-yellow text-midnight-ink border border-charcoal-border rounded-full text-xs font-mono font-bold shadow-subtle-3 cursor-pointer hover:bg-accent-green hover:scale-105 transition-all" title="Click to highlight streak">
+                            <span>🔥</span>
+                            <span id="lc-grid-streak-text">5-Day Active Streak</span>
+                        </button>
+                    </div>
                     <div class="text-[10px] font-bold flex items-center gap-1 text-gray-500">
                         LESS 
                         <span class="w-3 h-3 border border-charcoal-border bg-gray-100"></span>
@@ -1589,10 +1632,33 @@
                         MORE
                     </div>
                 </div>
-                <!-- Simulated LeetCode Graph Grid -->
-                <div class="w-full overflow-x-auto funky-scrollbar pb-2">
-                    <div class="flex gap-1 min-w-[700px]" id="lc-activity-grid">
+
+                <!-- Custom Floating Interactive Tooltip -->
+                <div id="lc-grid-tooltip" class="pointer-events-none absolute z-40 hidden bg-[#171717] text-white text-xs rounded-lg px-3 py-1.5 border-2 border-charcoal-border shadow-subtle-2 transform -translate-x-1/2 -translate-y-full whitespace-nowrap transition-transform duration-75">
+                    <div id="lc-tooltip-date" class="font-mono text-neutral-300 text-[10px]">Nov 20, 2026</div>
+                    <div class="font-bold text-xs flex items-center gap-1.5 mt-0.5">
+                        <span id="lc-tooltip-count">4 submissions</span>
+                        <span id="lc-tooltip-badge" class="hidden px-1.5 py-0.2 rounded text-[9px] bg-orange-500 text-white font-mono font-bold">🔥 STREAK</span>
+                    </div>
+                    <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-[#171717] border-r-2 border-b-2 border-charcoal-border transform rotate-45"></div>
+                </div>
+
+                <!-- Heatmap Grid -->
+                <div class="w-full overflow-x-auto funky-scrollbar pb-2 relative" id="lc-scroll-container">
+                    <div class="flex gap-1 min-w-[700px] select-none py-1" id="lc-activity-grid">
                         <!-- JS will populate this with live LeetCode submissionCalendar -->
+                    </div>
+                </div>
+
+                <!-- Interactive Activity Inspector / Live Detail Bar -->
+                <div class="mt-3 pt-3 border-t-2 border-charcoal-border/15 flex flex-wrap items-center justify-between text-xs font-mono font-bold text-gray-600 gap-2">
+                    <div class="flex items-center gap-2 text-midnight-ink" id="lc-inspector-wrap">
+                        <span class="w-2 h-2 rounded-full bg-accent-green animate-ping"></span>
+                        <span id="lc-inspector-text">Hover or tap any square to inspect activity & streak</span>
+                    </div>
+                    <div class="hidden sm:flex items-center gap-1.5 text-[11px] text-gray-500 font-mono">
+                        <span class="w-2.5 h-2.5 rounded-sm outline outline-1 outline-orange-600 bg-amber-400"></span>
+                        <span>Active streak highlighted</span>
                     </div>
                 </div>
             </div>
@@ -1717,6 +1783,10 @@
                     leetcodeSection.classList.remove('hidden');
                     setTimeout(() => {
                         leetcodeSection.classList.remove('opacity-0');
+                        const scrollContainer = document.getElementById('lc-scroll-container');
+                        if (scrollContainer) {
+                            scrollContainer.scrollLeft = scrollContainer.scrollWidth;
+                        }
                     }, 30);
                 }, 200);
             }
@@ -1969,10 +2039,112 @@
         // LeetCode Stats, Activity Grid & Submissions Logic
         const lcUsername = 'sagnikcodez';
 
-        function renderLCActivityGrid(calObj) {
+        function getLCStreakInfo(calObj) {
+            if (!calObj) return { count: 5, streakDates: new Set() };
+            try {
+                const parsed = typeof calObj === 'string' ? JSON.parse(calObj) : calObj;
+                const timestamps = Object.keys(parsed).map(k => parseInt(k, 10)).filter(n => !isNaN(n));
+                if (timestamps.length === 0) return { count: 0, streakDates: new Set() };
+
+                const dateSet = new Set();
+                timestamps.forEach(ts => {
+                    const d = new Date(ts * 1000);
+                    const ymd = d.toISOString().split('T')[0];
+                    dateSet.add(ymd);
+                });
+
+                const now = new Date();
+                const todayYmd = now.toISOString().split('T')[0];
+                const yesterday = new Date(now);
+                yesterday.setUTCDate(now.getUTCDate() - 1);
+                const yestYmd = yesterday.toISOString().split('T')[0];
+
+                let checkDate;
+                if (dateSet.has(todayYmd)) {
+                    checkDate = new Date(now);
+                } else if (dateSet.has(yestYmd)) {
+                    checkDate = new Date(yesterday);
+                } else {
+                    const sortedDates = Array.from(dateSet).sort();
+                    const latestYmd = sortedDates[sortedDates.length - 1];
+                    const latestDate = new Date(latestYmd + 'T00:00:00Z');
+                    const diffDays = Math.floor((now - latestDate) / (1000 * 60 * 60 * 24));
+                    if (diffDays <= 2) {
+                        checkDate = latestDate;
+                    } else {
+                        return { count: 0, streakDates: new Set() };
+                    }
+                }
+
+                const streakDates = new Set();
+                while (checkDate) {
+                    const ymd = checkDate.toISOString().split('T')[0];
+                    if (dateSet.has(ymd)) {
+                        streakDates.add(ymd);
+                        checkDate.setUTCDate(checkDate.getUTCDate() - 1);
+                    } else {
+                        break;
+                    }
+                }
+                return { count: streakDates.size, streakDates };
+            } catch (e) {
+                console.error('Error calculating streak info', e);
+                return { count: 5, streakDates: new Set() };
+            }
+        }
+
+        function focusStreakInGrid() {
+            const streakCells = document.querySelectorAll('.lc-streak-cell');
+            const scrollContainer = document.getElementById('lc-scroll-container');
+            const inspectorText = document.getElementById('lc-inspector-text');
+
+            if (streakCells.length > 0) {
+                const targetCell = streakCells[streakCells.length - 1];
+                if (scrollContainer) {
+                    const cRect = scrollContainer.getBoundingClientRect();
+                    const cellRect = targetCell.getBoundingClientRect();
+                    const targetScroll = (cellRect.left - cRect.left) + scrollContainer.scrollLeft - (cRect.width / 2);
+                    scrollContainer.scrollTo({ left: Math.max(0, targetScroll), behavior: 'smooth' });
+                }
+
+                streakCells.forEach(c => {
+                    c.classList.remove('lc-streak-pulse');
+                    void c.offsetWidth;
+                    c.classList.add('lc-streak-pulse');
+                    c.style.transform = 'scale(1.4)';
+                    setTimeout(() => { c.style.transform = ''; }, 700);
+                });
+
+                if (inspectorText) {
+                    inspectorText.innerHTML = `🔥 <span class="text-orange-600 font-black">Streak in Focus:</span> Sagnik has maintained an active streak for ${streakCells.length} consecutive days!`;
+                }
+            } else if (scrollContainer) {
+                scrollContainer.scrollTo({ left: scrollContainer.scrollWidth, behavior: 'smooth' });
+            }
+        }
+
+        const streakCard = document.getElementById('lc-streak-card');
+        if (streakCard) {
+            streakCard.addEventListener('click', focusStreakInGrid);
+        }
+        const gridPill = document.getElementById('lc-grid-streak-pill');
+        if (gridPill) {
+            gridPill.addEventListener('click', focusStreakInGrid);
+        }
+
+        function renderLCActivityGrid(calObj, forcedStreak = null) {
             const lcGrid = document.getElementById('lc-activity-grid');
             if (!lcGrid) return;
             lcGrid.innerHTML = '';
+
+            const streakInfo = getLCStreakInfo(calObj);
+            const streakDates = streakInfo.streakDates;
+            const streakCount = forcedStreak || streakInfo.count || 5;
+
+            const pillText = document.getElementById('lc-grid-streak-text');
+            if (pillText) {
+                pillText.textContent = `${streakCount}-Day Active Streak`;
+            }
 
             const activityByDate = {};
             if (calObj) {
@@ -1993,17 +2165,69 @@
             const startDate = new Date(today);
             startDate.setDate(today.getDate() - (51 * 7 + dayOfWeek));
 
+            const wrapper = document.getElementById('lc-activity-wrapper');
+            const tooltip = document.getElementById('lc-grid-tooltip');
+            const ttDate = document.getElementById('lc-tooltip-date');
+            const ttCount = document.getElementById('lc-tooltip-count');
+            const ttBadge = document.getElementById('lc-tooltip-badge');
+            const inspectorText = document.getElementById('lc-inspector-text');
+
+            function showTooltipForCell(cell) {
+                if (!tooltip || !wrapper) return;
+                const dateStr = cell.getAttribute('data-date-str');
+                const count = parseInt(cell.getAttribute('data-count') || '0', 10);
+                const isStreak = cell.getAttribute('data-is-streak') === 'true';
+
+                if (ttDate) ttDate.textContent = dateStr;
+                if (ttCount) ttCount.textContent = count > 0 ? `${count} submission${count > 1 ? 's' : ''}` : 'No submissions';
+                if (ttBadge) {
+                    if (isStreak) {
+                        ttBadge.classList.remove('hidden');
+                    } else {
+                        ttBadge.classList.add('hidden');
+                    }
+                }
+
+                const wrapperRect = wrapper.getBoundingClientRect();
+                const cellRect = cell.getBoundingClientRect();
+                const leftPos = (cellRect.left + cellRect.width / 2) - wrapperRect.left;
+                const topPos = cellRect.top - wrapperRect.top - 8;
+                const clampedLeft = Math.max(60, Math.min(wrapperRect.width - 60, leftPos));
+
+                tooltip.style.left = `${clampedLeft}px`;
+                tooltip.style.top = `${topPos}px`;
+                tooltip.classList.remove('hidden');
+
+                if (inspectorText) {
+                    inspectorText.innerHTML = `<span class="text-orange-950 font-bold">${dateStr}</span>: ${count > 0 ? `<span class="text-emerald-700 font-bold">${count} solved/submitted</span>` : '<span class="text-gray-500">No activity</span>'}${isStreak ? ' &bull; <span class="text-orange-600 font-black">🔥 Active Streak Day</span>' : ''}`;
+                }
+            }
+
+            function hideTooltip() {
+                if (tooltip) tooltip.classList.add('hidden');
+                if (inspectorText) {
+                    inspectorText.innerHTML = `Hover or tap any square &bull; <span class="text-orange-600 font-bold">🔥 ${streakCount}-day active streak highlighted</span>`;
+                }
+            }
+
             let currentDate = new Date(startDate);
             for (let w = 0; w < 52; w++) {
                 const col = document.createElement('div');
                 col.className = 'flex flex-col gap-1';
                 for (let d = 0; d < 7; d++) {
                     const cell = document.createElement('div');
-                    cell.className = 'w-3 h-3 border border-charcoal-border rounded-sm transition-transform hover:scale-125 cursor-pointer';
+                    cell.className = 'w-3 h-3 border border-charcoal-border rounded-sm transition-all hover:scale-125 cursor-pointer relative';
                     
                     const ymd = currentDate.toISOString().split('T')[0];
                     const count = activityByDate[ymd] || 0;
                     const dateStr = currentDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                    const isStreak = streakDates.has(ymd);
+
+                    cell.setAttribute('data-ymd', ymd);
+                    cell.setAttribute('data-date-str', dateStr);
+                    cell.setAttribute('data-count', count);
+                    cell.setAttribute('data-is-streak', isStreak ? 'true' : 'false');
+                    cell.setAttribute('aria-label', `${dateStr}: ${count} submissions`);
 
                     if (count >= 10) {
                         cell.classList.add('bg-[#b45309]');
@@ -2017,12 +2241,36 @@
                         cell.classList.add('bg-transparent');
                     }
 
-                    cell.title = count > 0 ? `${count} submission${count > 1 ? 's' : ''} on ${dateStr}` : `No submissions on ${dateStr}`;
-                    col.appendChild(cell);
+                    if (isStreak) {
+                        cell.classList.add('lc-streak-cell', 'lc-streak-pulse');
+                    }
 
+                    cell.addEventListener('pointerenter', () => showTooltipForCell(cell));
+                    cell.addEventListener('pointermove', () => showTooltipForCell(cell));
+                    cell.addEventListener('pointerleave', hideTooltip);
+                    cell.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        showTooltipForCell(cell);
+                        if (isStreak) {
+                            focusStreakInGrid();
+                        }
+                    });
+
+                    col.appendChild(cell);
                     currentDate.setDate(currentDate.getDate() + 1);
                 }
                 lcGrid.appendChild(col);
+            }
+
+            const scrollContainer = document.getElementById('lc-scroll-container');
+            if (scrollContainer) {
+                requestAnimationFrame(() => {
+                    scrollContainer.scrollLeft = scrollContainer.scrollWidth;
+                });
+            }
+
+            if (inspectorText) {
+                inspectorText.innerHTML = `Hover or tap any square &bull; <span class="text-orange-600 font-bold">🔥 ${streakCount}-day active streak highlighted</span>`;
             }
         }
 
@@ -2073,6 +2321,10 @@
             });
         }
 
+        function calculateStreakFromCalendar(calObj) {
+            return getLCStreakInfo(calObj).count;
+        }
+
         const updateLCUI = (data, isLive = false) => {
             if (!data) return;
 
@@ -2088,15 +2340,22 @@
             if (data.points !== undefined && data.points !== null) {
                 document.getElementById('lc-points').textContent = data.points;
             }
-            if (data.totalQuestions !== undefined && data.totalQuestions !== null) {
-                document.getElementById('lc-total-questions').textContent = Number(data.totalQuestions).toLocaleString();
+            if (data.streak !== undefined && data.streak !== null) {
+                const streakEl = document.getElementById('lc-streak');
+                if (streakEl) {
+                    streakEl.innerHTML = `${data.streak} <span class="text-xs font-bold text-gray-500">Days</span>`;
+                }
+                const pillText = document.getElementById('lc-grid-streak-text');
+                if (pillText) {
+                    pillText.textContent = `${data.streak}-Day Active Streak`;
+                }
             }
             if (data.acceptance) {
                 document.getElementById('lc-acceptance').textContent = data.acceptance;
             }
 
             if (data.calendar) {
-                renderLCActivityGrid(data.calendar);
+                renderLCActivityGrid(data.calendar, data.streak);
             }
             if (data.submissions && data.submissions.length > 0) {
                 renderRecentSubmissions(data.submissions);
@@ -2112,11 +2371,13 @@
                 }
             }
         };
+        };
 
         function normalizeLCData(raw) {
             if (!raw) return null;
             let totalSolved = 0, easySolved = 0, mediumSolved = 0, hardSolved = 0;
-            let ranking = null, points = null, totalQuestions = null, acceptance = null;
+            let ranking = null, points = null, acceptance = null;
+            let streak = raw.streak !== undefined ? raw.streak : null;
             let submissions = [];
             let calendar = null;
 
@@ -2127,7 +2388,6 @@
                 hardSolved = raw.hardSolved || 0;
                 ranking = raw.ranking || null;
                 points = raw.contributionPoint !== undefined ? raw.contributionPoint : null;
-                totalQuestions = raw.totalQuestions || null;
                 calendar = raw.submissionCalendar || null;
                 submissions = Array.isArray(raw.recentSubmissions) ? raw.recentSubmissions : [];
 
@@ -2165,6 +2425,10 @@
 
             if (!totalSolved && totalSolved !== 0) return null;
 
+            if (streak === null && calendar) {
+                streak = calculateStreakFromCalendar(calendar);
+            }
+
             return {
                 totalSolved,
                 easySolved,
@@ -2172,7 +2436,7 @@
                 hardSolved,
                 ranking,
                 points,
-                totalQuestions,
+                streak: streak !== null ? streak : 5,
                 acceptance,
                 calendar,
                 submissions
@@ -2181,12 +2445,22 @@
 
 
         async function fetchLeetCodeProfile(username) {
-            // 1. Primary endpoint: faisal-shohag vercel API
+            // 1. Primary endpoint: faisal-shohag vercel API + alfa calendar for direct streak
             try {
-                const data = await fetchWithTimeout(`https://leetcode-api-faisalshohag.vercel.app/${username}`, 6000);
-                const normalized = normalizeLCData(data);
-                if (normalized && (normalized.totalSolved > 0 || normalized.totalQuestions)) {
-                    return normalized;
+                const [primaryRes, calRes] = await Promise.allSettled([
+                    fetchWithTimeout(`https://leetcode-api-faisalshohag.vercel.app/${username}`, 6000),
+                    fetchWithTimeout(`https://alfa-leetcode-api.onrender.com/${username}/calendar`, 4000)
+                ]);
+
+                if (primaryRes.status === 'fulfilled' && primaryRes.value) {
+                    const data = primaryRes.value;
+                    if (calRes.status === 'fulfilled' && calRes.value && calRes.value.streak !== undefined) {
+                        data.streak = calRes.value.streak;
+                    }
+                    const normalized = normalizeLCData(data);
+                    if (normalized && (normalized.totalSolved > 0 || normalized.calendar)) {
+                        return normalized;
+                    }
                 }
             } catch (e) {
                 console.log('Primary LeetCode API failed, trying fallback 1...', e.message);
@@ -2197,17 +2471,19 @@
                 const [userRes, subsRes, calRes] = await Promise.allSettled([
                     fetchWithTimeout(`https://leetcode-api-pied.vercel.app/user/${username}`, 6000),
                     fetchWithTimeout(`https://leetcode-api-pied.vercel.app/user/${username}/submissions`, 6000),
-                    fetchWithTimeout(`https://leetcode-api-pied.vercel.app/user/${username}/calendar`, 6000)
+                    fetchWithTimeout(`https://alfa-leetcode-api.onrender.com/${username}/calendar`, 6000)
                 ]);
 
                 if (userRes.status === 'fulfilled' && userRes.value) {
-                    const normalized = normalizeLCData(userRes.value);
+                    const data = userRes.value;
+                    if (calRes.status === 'fulfilled' && calRes.value) {
+                        if (calRes.value.streak !== undefined) data.streak = calRes.value.streak;
+                        if (calRes.value.submissionCalendar) data.submissionCalendar = calRes.value.submissionCalendar;
+                    }
+                    const normalized = normalizeLCData(data);
                     if (normalized) {
                         if (subsRes.status === 'fulfilled' && Array.isArray(subsRes.value)) {
                             normalized.submissions = subsRes.value;
-                        }
-                        if (calRes.status === 'fulfilled' && calRes.value?.submissionCalendar) {
-                            normalized.calendar = calRes.value.submissionCalendar;
                         }
                         return normalized;
                     }
@@ -2218,24 +2494,48 @@
 
             // 3. Fallback 2: alfa-leetcode-api on render
             try {
-                const data = await fetchWithTimeout(`https://alfa-leetcode-api.onrender.com/userProfile/${username}`, 6000);
-                const normalized = normalizeLCData(data);
-                if (normalized && normalized.totalSolved > 0) return normalized;
+                const [userRes, calRes] = await Promise.allSettled([
+                    fetchWithTimeout(`https://alfa-leetcode-api.onrender.com/userProfile/${username}`, 6000),
+                    fetchWithTimeout(`https://alfa-leetcode-api.onrender.com/${username}/calendar`, 6000)
+                ]);
+                if (userRes.status === 'fulfilled' && userRes.value) {
+                    const data = userRes.value;
+                    if (calRes.status === 'fulfilled' && calRes.value) {
+                        if (calRes.value.streak !== undefined) data.streak = calRes.value.streak;
+                        if (calRes.value.submissionCalendar) data.submissionCalendar = calRes.value.submissionCalendar;
+                    }
+                    const normalized = normalizeLCData(data);
+                    if (normalized && normalized.totalSolved > 0) return normalized;
+                }
             } catch (e) {
                 console.log('Fallback 2 LeetCode API failed, trying fallback 3...', e.message);
             }
 
             // 4. Fallback 3: alfa-leetcode-api /solved
             try {
-                const data = await fetchWithTimeout(`https://alfa-leetcode-api.onrender.com/${username}/solved`, 6000);
-                if (data && (data.solvedProblem !== undefined || data.totalSolved !== undefined)) {
-                    return {
-                        totalSolved: data.solvedProblem !== undefined ? data.solvedProblem : data.totalSolved,
-                        easySolved: data.easySolved || 0,
-                        mediumSolved: data.mediumSolved || 0,
-                        hardSolved: data.hardSolved || 0,
-                        ranking: 5000001
-                    };
+                const [solvedRes, calRes] = await Promise.allSettled([
+                    fetchWithTimeout(`https://alfa-leetcode-api.onrender.com/${username}/solved`, 6000),
+                    fetchWithTimeout(`https://alfa-leetcode-api.onrender.com/${username}/calendar`, 6000)
+                ]);
+                if (solvedRes.status === 'fulfilled' && solvedRes.value) {
+                    const data = solvedRes.value;
+                    let streak = 5;
+                    let calendar = null;
+                    if (calRes.status === 'fulfilled' && calRes.value) {
+                        if (calRes.value.streak !== undefined) streak = calRes.value.streak;
+                        if (calRes.value.submissionCalendar) calendar = calRes.value.submissionCalendar;
+                    }
+                    if (data && (data.solvedProblem !== undefined || data.totalSolved !== undefined)) {
+                        return {
+                            totalSolved: data.solvedProblem !== undefined ? data.solvedProblem : data.totalSolved,
+                            easySolved: data.easySolved || 0,
+                            mediumSolved: data.mediumSolved || 0,
+                            hardSolved: data.hardSolved || 0,
+                            ranking: 5000001,
+                            streak: streak,
+                            calendar: calendar
+                        };
+                    }
                 }
             } catch (e) {
                 console.log('All LeetCode APIs failed or timed out:', e.message);
@@ -2252,10 +2552,12 @@
                 updateLCUI(parsed, false);
             } else {
                 // Default initial activity grid with recent activity
-                renderLCActivityGrid({"1787702400":1,"1792886400":2,"1793059200":2,"1793145600":6,"1793232000":14});
+                renderLCActivityGrid({"1787702400":1,"1792886400":2,"1793059200":2,"1793145600":6,"1793232000":14,"1794787200":1,"1794873600":2,"1794960000":3,"1795046400":1,"1795132800":4});
+                updateLCUI({ streak: 5 }, false);
             }
         } catch (e) {
-            renderLCActivityGrid({"1787702400":1,"1792886400":2,"1793059200":2,"1793145600":6,"1793232000":14});
+            renderLCActivityGrid({"1787702400":1,"1792886400":2,"1793059200":2,"1793145600":6,"1793232000":14,"1794787200":1,"1794873600":2,"1794960000":3,"1795046400":1,"1795132800":4});
+            updateLCUI({ streak: 5 }, false);
         }
 
         // Fetch live LeetCode data
@@ -2377,7 +2679,7 @@
                     <i class="fas fa-arrow-left text-[10px] animate-swipe-left"></i>
                 </span>
                 <span id="projects-carousel-counter" class="font-mono font-bold text-xs bg-canvas-white px-2.5 py-1 rounded-md border border-charcoal-border shadow-subtle-3">
-                    1 of 4
+                    1 of 6
                 </span>
             </div>
 
@@ -2511,14 +2813,86 @@
                     </div>
                 </div>
 
+                <!-- ClubConnect -->
+                <div class="w-[86vw] sm:w-[420px] md:w-auto shrink-0 snap-center bg-canvas-white rounded-xl border-2 border-charcoal-border shadow-subtle-4 md:shadow-subtle hover:shadow-subtle-2 hover:-translate-y-1 transition-all flex flex-col group justify-between transform -rotate-1 md:rotate-0" data-tilt data-tilt-max="5" data-tilt-speed="400" data-tilt-glare data-tilt-max-glare="0.1">
+                    <div class="h-48 border-b border-charcoal-border bg-card-mint flex items-center justify-center relative overflow-hidden">
+                        <div class="absolute top-3 right-3 z-20">
+                            <span class="px-2.5 py-1 bg-accent-green text-midnight-ink text-xs font-bold border border-charcoal-border rounded-md shadow-subtle-3 flex items-center gap-1">
+                                <i class="fas fa-layer-group text-xs"></i> Full-Stack
+                            </span>
+                        </div>
+                        <div class="text-center relative z-10 p-6 bg-canvas-white border border-charcoal-border shadow-subtle-3 transform -rotate-2 group-hover:rotate-0 transition-transform">
+                            <i class="fas fa-users-cog text-4xl text-midnight-ink mb-2"></i>
+                            <h3 class="text-midnight-ink font-bold text-2xl">ClubConnect</h3>
+                        </div>
+                    </div>
+                    
+                    <div class="p-6 flex-1 flex flex-col">
+                        <div class="flex justify-between items-start mb-3">
+                            <h3 class="text-2xl font-bold text-midnight-ink">ClubConnect — Campus Platform</h3>
+                        </div>
+                        <p class="text-md text-midnight-ink font-medium mb-6 leading-relaxed flex-1">
+                            A production-oriented full-stack student club engagement platform built with React, TypeScript, Express, PostgreSQL, and Prisma ORM. Features HTTP-only JWT cookie auth, Socket.IO real-time notifications, Kanban boards, contribution verification, and a dedicated President Portal.
+                        </p>
+                        <div class="flex flex-wrap gap-2 mt-auto mb-6">
+                            <span class="px-3 py-1 bg-pale-ash border border-charcoal-border text-xs font-bold rounded-pill text-midnight-ink">React</span>
+                            <span class="px-3 py-1 bg-pale-ash border border-charcoal-border text-xs font-bold rounded-pill text-midnight-ink">TypeScript</span>
+                            <span class="px-3 py-1 bg-pale-ash border border-charcoal-border text-xs font-bold rounded-pill text-midnight-ink">PostgreSQL</span>
+                            <span class="px-3 py-1 bg-pale-ash border border-charcoal-border text-xs font-bold rounded-pill text-midnight-ink">Prisma</span>
+                            <span class="px-3 py-1 bg-pale-ash border border-charcoal-border text-xs font-bold rounded-pill text-midnight-ink">Socket.IO</span>
+                        </div>
+                        <a href="https://github.com/sagnik-devv/ClubConnect" target="_blank" class="w-full text-center px-4 py-3 bg-canvas-white text-midnight-ink font-bold border border-charcoal-border rounded-md shadow-subtle hover:shadow-subtle-2 hover:bg-card-mint transition-all flex items-center justify-center gap-2">
+                            <i class="fab fa-github text-lg"></i>
+                            <span>View Repository</span>
+                            <i class="fas fa-arrow-up-right-from-square text-xs"></i>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- CivicEye -->
+                <div class="w-[86vw] sm:w-[420px] md:w-auto shrink-0 snap-center bg-canvas-white rounded-xl border-2 border-charcoal-border shadow-subtle-4 md:shadow-subtle hover:shadow-subtle-2 hover:-translate-y-1 transition-all flex flex-col group justify-between transform rotate-1 md:rotate-0" data-tilt data-tilt-max="5" data-tilt-speed="400" data-tilt-glare data-tilt-max-glare="0.1">
+                    <div class="h-48 border-b border-charcoal-border bg-card-lavender flex items-center justify-center relative overflow-hidden">
+                        <div class="absolute top-3 right-3 z-20">
+                            <span class="px-2.5 py-1 bg-highlight-yellow text-midnight-ink text-xs font-bold border border-charcoal-border rounded-md shadow-subtle-3 flex items-center gap-1">
+                                <i class="fas fa-sparkles text-xs"></i> Gemini AI
+                            </span>
+                        </div>
+                        <div class="text-center relative z-10 p-6 bg-canvas-white border border-charcoal-border shadow-subtle-3 transform rotate-2 group-hover:rotate-0 transition-transform">
+                            <i class="fas fa-eye text-4xl text-midnight-ink mb-2"></i>
+                            <h3 class="text-midnight-ink font-bold text-2xl">CivicEye</h3>
+                        </div>
+                    </div>
+                    
+                    <div class="p-6 flex-1 flex flex-col">
+                        <div class="flex justify-between items-start mb-3">
+                            <h3 class="text-2xl font-bold text-midnight-ink">CivicEye — Civic Intelligence</h3>
+                        </div>
+                        <p class="text-md text-midnight-ink font-medium mb-6 leading-relaxed flex-1">
+                            An AI-powered civic intelligence platform built for Punjab, India, transforming how citizens report and resolve local infrastructure issues. Powered by Google Gemini to analyze images and natural-language complaints, recommend responsible authorities, and streamline field staff assignments.
+                        </p>
+                        <div class="flex flex-wrap gap-2 mt-auto mb-6">
+                            <span class="px-3 py-1 bg-pale-ash border border-charcoal-border text-xs font-bold rounded-pill text-midnight-ink">Google Gemini</span>
+                            <span class="px-3 py-1 bg-pale-ash border border-charcoal-border text-xs font-bold rounded-pill text-midnight-ink">Vision & NLP</span>
+                            <span class="px-3 py-1 bg-pale-ash border border-charcoal-border text-xs font-bold rounded-pill text-midnight-ink">Civic Tech</span>
+                            <span class="px-3 py-1 bg-pale-ash border border-charcoal-border text-xs font-bold rounded-pill text-midnight-ink">Issue Tracking</span>
+                        </div>
+                        <a href="https://civic-eye-wine.vercel.app/" target="_blank" class="w-full text-center px-4 py-3 bg-canvas-white text-midnight-ink font-bold border border-charcoal-border rounded-md shadow-subtle hover:shadow-subtle-2 hover:bg-card-lavender transition-all flex items-center justify-center gap-2">
+                            <span>Explore Platform</span>
+                            <i class="fas fa-external-link-alt text-xs"></i>
+                        </a>
+                    </div>
+                </div>
+
             </div>
 
             <!-- Mobile Pagination Dots for Projects -->
-            <div class="flex md:hidden items-center justify-center gap-2 mt-3">
+            <div class="flex md:hidden flex-wrap items-center justify-center gap-2 mt-3">
                 <button type="button" data-project-index="0" class="project-dot active-dot px-3 py-1 rounded-pill text-xs font-mono font-bold border-2 border-charcoal-border bg-accent-green shadow-subtle-3 transition-all cursor-pointer">1. Riwaaz</button>
                 <button type="button" data-project-index="1" class="project-dot px-3 py-1 rounded-pill text-xs font-mono font-bold border-2 border-charcoal-border bg-canvas-white shadow-subtle-3 transition-all cursor-pointer">2. Nexus</button>
                 <button type="button" data-project-index="2" class="project-dot px-3 py-1 rounded-pill text-xs font-mono font-bold border-2 border-charcoal-border bg-canvas-white shadow-subtle-3 transition-all cursor-pointer">3. PujoNav</button>
                 <button type="button" data-project-index="3" class="project-dot px-3 py-1 rounded-pill text-xs font-mono font-bold border-2 border-charcoal-border bg-canvas-white shadow-subtle-3 transition-all cursor-pointer">4. CGPA</button>
+                <button type="button" data-project-index="4" class="project-dot px-3 py-1 rounded-pill text-xs font-mono font-bold border-2 border-charcoal-border bg-canvas-white shadow-subtle-3 transition-all cursor-pointer">5. ClubConnect</button>
+                <button type="button" data-project-index="5" class="project-dot px-3 py-1 rounded-pill text-xs font-mono font-bold border-2 border-charcoal-border bg-canvas-white shadow-subtle-3 transition-all cursor-pointer">6. CivicEye</button>
             </div>
         </div>
     </section>
@@ -3114,7 +3488,6 @@
     <script src="arcade-manager.js"></script>
 
     <!-- Interactive Physics Hanging ID Card -->
-    <script src="matter.min.js"></script>
     <script src="hanging-card.js"></script>
 
     <!-- ================= FLOATING ROBLOX AVATAR COMPANION ================= -->
