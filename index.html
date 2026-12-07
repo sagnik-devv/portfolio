@@ -290,6 +290,101 @@
             100% { transform: scale(1); }
         }
 
+        /* 3D Flip Developer ID Card */
+        .hero-card-scene {
+            perspective: 1100px;
+            --glare-x: 32%;
+            --glare-y: 24%;
+            --glare-x-back: 68%;
+            --streak-pos: 38%;
+            --streak-pos-back: 62%;
+            --glare-opacity: 0.6;
+        }
+        .hero-card-flipper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+        }
+        #hero-hanging-card.is-flipped .hero-card-flipper {
+            transform: rotateY(180deg);
+        }
+        .hero-card-face {
+            position: absolute;
+            inset: 0;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            transition: box-shadow 350ms ease;
+        }
+        .hero-card-face::before,
+        .hero-card-face::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            z-index: 20;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            opacity: var(--glare-opacity, 0.6);
+            transition: opacity 320ms ease;
+        }
+        /* Subtle specular spotlight & laminated edge bevel */
+        .hero-card-face::before {
+            background: radial-gradient(
+                circle 185px at var(--glare-x, 32%) var(--glare-y, 24%),
+                rgba(255, 255, 255, 0.125) 0%,
+                rgba(255, 255, 255, 0.045) 42%,
+                transparent 72%
+            );
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+        }
+        /* Soft diagonal laminated plastic streak */
+        .hero-card-face::after {
+            background: linear-gradient(
+                118deg,
+                transparent 0%,
+                transparent calc(var(--streak-pos, 38%) - 18%),
+                rgba(255, 255, 255, 0.03) calc(var(--streak-pos, 38%) - 7%),
+                rgba(255, 255, 255, 0.1) var(--streak-pos, 38%),
+                rgba(255, 255, 255, 0.03) calc(var(--streak-pos, 38%) + 7%),
+                transparent calc(var(--streak-pos, 38%) + 18%),
+                transparent 100%
+            );
+        }
+        .hero-card-face-back {
+            transform: rotateY(180deg);
+        }
+        /* Mirror horizontal glare coords on the 180deg-rotated back face so light tracks screen direction */
+        .hero-card-face-back::before {
+            background: radial-gradient(
+                circle 185px at var(--glare-x-back, 68%) var(--glare-y, 24%),
+                rgba(255, 255, 255, 0.125) 0%,
+                rgba(255, 255, 255, 0.045) 42%,
+                transparent 72%
+            );
+        }
+        .hero-card-face-back::after {
+            background: linear-gradient(
+                118deg,
+                transparent 0%,
+                transparent calc(var(--streak-pos-back, 62%) - 18%),
+                rgba(255, 255, 255, 0.03) calc(var(--streak-pos-back, 62%) - 7%),
+                rgba(255, 255, 255, 0.1) var(--streak-pos-back, 62%),
+                rgba(255, 255, 255, 0.03) calc(var(--streak-pos-back, 62%) + 7%),
+                transparent calc(var(--streak-pos-back, 62%) + 18%),
+                transparent 100%
+            );
+        }
+        #hero-hanging-card.is-flipped .hero-card-face-front {
+            pointer-events: none;
+        }
+        #hero-hanging-card:not(.is-flipped) .hero-card-face-back {
+            pointer-events: none;
+        }
+
         @media (prefers-reduced-motion: reduce) {
             *, ::before, ::after {
                 animation-duration: 0.01ms !important;
@@ -347,55 +442,91 @@
                 ✎ Click to type company
             </div>
 
-            <div id="hero-hanging-card" class="absolute top-0 left-0 pointer-events-auto select-none cursor-grab active:cursor-grabbing will-change-transform" style="touch-action: none; width: 180px; height: 272px; transform-origin: 50% 18px;" title="Interactive Developer ID - Pull & release!">
-                <!-- Premium Minimal Developer ID Badge -->
-                <div class="relative w-full h-full bg-[#11141c] text-white rounded-2xl border-2 border-charcoal-border shadow-subtle p-2.5 sm:p-3 flex flex-col justify-between overflow-hidden select-none">
-                    <!-- Subtle glass reflection -->
-                    <div class="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-black/40 pointer-events-none"></div>
+            <div id="hero-hanging-card" class="hero-card-scene absolute top-0 left-0 pointer-events-auto select-none cursor-grab active:cursor-grabbing will-change-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A3E635] rounded-xl" style="touch-action: none; width: 180px; height: 272px; transform-origin: 50% 18px;" role="button" tabindex="0" aria-pressed="false" aria-label="Interactive Developer ID Card. Click or press Enter to flip and view LinkedIn QR code." title="Drag to swing or click to flip">
+                <!-- Inner 3D Flipper (Independent of outer physics transform) -->
+                <div id="hero-card-flipper" class="hero-card-flipper">
+                    <!-- FRONT FACE: MINIMAL CORPORATE DEVELOPER ID -->
+                    <div id="hero-card-front" class="hero-card-face hero-card-face-front w-full h-full bg-[#11141C] text-[#F5F5F5] rounded-xl border border-[#292D35] shadow-[0_14px_30px_-8px_rgba(0,0,0,0.45),0_2px_6px_rgba(0,0,0,0.28)] p-3 sm:p-3.5 flex flex-col justify-between overflow-hidden select-none font-satoshi" aria-hidden="false">
+                        <!-- Subtle matte plastic top highlight -->
+                        <div class="absolute inset-x-0 top-0 h-px bg-white/10 pointer-events-none"></div>
 
-                    <!-- Top Lanyard Punch Slot -->
-                    <div class="relative z-10 w-full flex flex-col items-center">
-                        <div id="hero-card-slot" class="w-8 h-2 sm:w-9 sm:h-2 bg-[#07090e] border border-neutral-700/80 rounded-full mb-1.5 shadow-inner"></div>
-                        
-                        <!-- Header Branding & Status -->
-                        <div class="w-full flex items-center justify-between text-[7.5px] sm:text-[8.5px] font-mono tracking-widest text-neutral-400 border-b border-neutral-800/80 pb-1">
-                            <span class="flex items-center gap-1 font-bold text-neutral-300">
-                                <span class="w-1.5 h-1.5 rounded-full bg-accent-green animate-pulse"></span>
-                                DEV.PASS
-                            </span>
-                            <span id="hero-card-company-label" class="text-[7px] sm:text-[8px] text-accent-green font-mono font-bold truncate max-w-[85px]">2026 // ID</span>
+                        <!-- Top Section: Punch Slot & Header -->
+                        <div class="relative z-10 w-full flex flex-col items-center">
+                            <div id="hero-card-slot" class="w-8 h-1.5 sm:w-9 sm:h-1.5 bg-[#090B10] border border-[#292D35] rounded-full mb-2"></div>
+                            <div class="w-full flex items-center justify-between border-b border-[#292D35] pb-1.5">
+                                <span class="flex items-center gap-1.5 text-[8px] sm:text-[9px] font-semibold tracking-[0.14em] text-[#F5F5F5] uppercase">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-[#A3E635]"></span>
+                                    DEV.PASS
+                                </span>
+                                <span id="hero-card-company-label" class="text-[7px] sm:text-[8px] font-medium tracking-[0.1em] text-[#A1A1AA] uppercase truncate max-w-[78px]">DIGITAL ID</span>
+                            </div>
+                        </div>
+
+                        <!-- Profile Section: Clean Rectangular Portrait Frame -->
+                        <div class="relative z-10 w-full flex-1 my-2 sm:my-2.5 bg-[#171B24] rounded-lg border border-[#292D35] p-1 flex items-center justify-center overflow-hidden">
+                            <img src="assets/id.jpeg" onerror="if(this.src.indexOf('assets/')!==-1){this.src='id.jpeg';}" alt="Sagnik Chakraborty" class="w-full h-full object-contain pointer-events-none select-none" draggable="false" loading="eager" />
+                        </div>
+
+                        <!-- Identity & Bottom Footer -->
+                        <div class="relative z-10 w-full text-left">
+                            <div class="pb-2">
+                                <h3 class="font-semibold text-[13px] sm:text-[15px] text-[#F5F5F5] tracking-[-0.01em] leading-snug whitespace-nowrap overflow-hidden text-ellipsis">
+                                    Sagnik Chakraborty
+                                </h3>
+                                <p class="text-[9.5px] sm:text-[10.5px] font-medium text-[#A3E635] tracking-[0.03em] leading-tight mt-0.5">
+                                    AI/ML Developer
+                                </p>
+                            </div>
+
+                            <div class="pt-1.5 border-t border-[#292D35] flex items-center justify-between text-[7px] sm:text-[8px] text-[#A1A1AA]">
+                                <span class="font-mono truncate">sagnik-devv.github.io</span>
+                                <span class="inline-flex items-center gap-1 shrink-0 ml-1 tracking-wide">
+                                    <i class="fas fa-rotate-right text-[7px]"></i>
+                                    <span>Flip</span>
+                                </span>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Profile Avatar Container -->
-                    <div class="relative z-10 w-full flex-1 my-1.5 bg-gradient-to-b from-[#1a202c] to-[#0f131a] rounded-xl border border-neutral-700/60 p-1 flex items-center justify-center overflow-hidden">
-                        <div class="absolute inset-0 opacity-10 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:8px_8px] pointer-events-none"></div>
-                        <img src="assets/id.jpeg" onerror="if(this.src.indexOf('assets/')!==-1){this.src='id.jpeg';}" alt="Sagnik Chakraborty Avatar" class="w-full h-full object-contain pointer-events-none select-none relative z-10" draggable="false" loading="eager" />
-                        <span class="absolute bottom-1 right-1 px-1 py-0.2 bg-black/75 backdrop-blur-sm border border-neutral-700/80 text-[6.5px] sm:text-[7.5px] font-mono text-accent-green font-bold rounded">
-                            AI / ML
-                        </span>
-                    </div>
+                    <!-- BACK FACE: INTERACTIVE LINKEDIN QR CODE -->
+                    <div id="hero-card-back" class="hero-card-face hero-card-face-back w-full h-full bg-[#11141C] text-[#F5F5F5] rounded-xl border border-[#292D35] shadow-[0_14px_30px_-8px_rgba(0,0,0,0.45),0_2px_6px_rgba(0,0,0,0.28)] p-3 sm:p-3.5 flex flex-col justify-between overflow-hidden select-none font-satoshi" aria-hidden="true">
+                        <div class="absolute inset-x-0 top-0 h-px bg-white/10 pointer-events-none"></div>
 
-                    <!-- Identity & Role -->
-                    <div class="relative z-10 w-full text-center">
-                        <h3 class="font-black text-xs sm:text-sm text-white tracking-tight leading-tight whitespace-nowrap overflow-hidden text-ellipsis">
-                            Sagnik Chakraborty
-                        </h3>
-                        <div class="inline-flex items-center justify-center mt-1 px-2.5 py-0.5 bg-accent-green text-midnight-ink font-extrabold text-[8px] sm:text-[9.5px] rounded-full uppercase tracking-wider shadow-subtle-3 border border-charcoal-border">
-                            AI/ML Developer
+                        <!-- Top Section: Punch Slot & Label -->
+                        <div class="relative z-10 w-full flex flex-col items-center">
+                            <div class="w-8 h-1.5 sm:w-9 sm:h-1.5 bg-[#090B10] border border-[#292D35] rounded-full mb-2"></div>
+                            <div class="w-full flex items-center justify-between border-b border-[#292D35] pb-1.5">
+                                <span class="flex items-center gap-1.5 text-[8px] sm:text-[9px] font-semibold tracking-[0.14em] text-[#F5F5F5] uppercase">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-[#A3E635]"></span>
+                                    CONNECT WITH ME
+                                </span>
+                                <span class="text-[7px] sm:text-[8px] font-mono font-medium text-[#A1A1AA] uppercase">LINKEDIN</span>
+                            </div>
                         </div>
 
-                        <!-- Barcode & Location -->
-                        <div class="mt-1.5 sm:mt-2 pt-1 border-t border-neutral-800/80 flex items-center justify-between text-[6.5px] sm:text-[7.5px] font-mono text-neutral-500">
-                            <span class="tracking-widest font-bold text-neutral-400">||| | |||| | ||</span>
-                            <span class="uppercase">KOL // IN</span>
+                        <!-- Center: High-Contrast Scannable & Clickable QR Code -->
+                        <div class="relative z-10 flex-1 flex flex-col items-center justify-center my-1.5">
+                            <a id="hero-card-qr-link" href="https://www.linkedin.com/in/sagnik-chakraborty-0ab433364/" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-label="Open Sagnik Chakraborty's LinkedIn profile in a new tab" class="block bg-white p-1.5 rounded-lg border border-[#292D35] hover:border-[#A3E635] transition-colors cursor-pointer">
+                                <canvas id="hero-card-qr-canvas" class="block w-[98px] h-[98px] sm:w-[116px] sm:h-[116px]" aria-hidden="true"></canvas>
+                            </a>
+                        </div>
+
+                        <!-- Bottom Section: Minimal Instruction & Flip Back -->
+                        <div class="relative z-10 w-full">
+                            <div class="pt-1.5 border-t border-[#292D35] flex items-center justify-between text-[7px] sm:text-[8px] text-[#A1A1AA]">
+                                <span class="font-mono tracking-wider uppercase text-[#F5F5F5]/85">SCAN TO CONNECT</span>
+                                <span class="inline-flex items-center gap-1 shrink-0 tracking-wide">
+                                    <i class="fas fa-rotate-right text-[7px]"></i>
+                                    <span>Flip</span>
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Subtle Drag Hint -->
+                <!-- Subtle Drag / Flip Hint -->
                 <div id="hero-card-drag-hint" class="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 bg-highlight-yellow text-midnight-ink border border-charcoal-border rounded-full text-[8px] font-bold shadow-subtle pointer-events-none transition-opacity duration-300">
-                    👋 Drag me!
+                    👋 Drag or click to flip!
                 </div>
             </div>
         </div>
@@ -1753,17 +1884,19 @@
         const githubSection = document.getElementById('github-section');
         const leetcodeSection = document.getElementById('leetcode-section');
         let currentTab = 'github';
+        let tabSwitchTimer = null;
 
         function showTab(tab) {
             if (tab === 'github' && currentTab !== 'github') {
                 currentTab = 'github';
+                clearTimeout(tabSwitchTimer);
                 // Button styles
                 ghTab.className = 'px-6 py-2.5 rounded-lg text-sm md:text-base font-bold border-2 border-charcoal-border bg-accent-green text-midnight-ink shadow-subtle transition-all flex items-center gap-2 cursor-pointer';
                 lcTab.className = 'px-6 py-2.5 rounded-lg text-sm md:text-base font-bold border-2 border-transparent bg-transparent text-midnight-ink opacity-70 hover:opacity-100 hover:bg-canvas-white hover:border-charcoal-border transition-all flex items-center gap-2 cursor-pointer';
                 
                 // Section switch
                 leetcodeSection.classList.add('opacity-0');
-                setTimeout(() => {
+                tabSwitchTimer = setTimeout(() => {
                     leetcodeSection.classList.add('hidden');
                     githubSection.classList.remove('hidden');
                     setTimeout(() => {
@@ -1772,13 +1905,14 @@
                 }, 200);
             } else if (tab === 'leetcode' && currentTab !== 'leetcode') {
                 currentTab = 'leetcode';
+                clearTimeout(tabSwitchTimer);
                 // Button styles
                 lcTab.className = 'px-6 py-2.5 rounded-lg text-sm md:text-base font-bold border-2 border-charcoal-border bg-highlight-yellow text-midnight-ink shadow-subtle transition-all flex items-center gap-2 cursor-pointer';
                 ghTab.className = 'px-6 py-2.5 rounded-lg text-sm md:text-base font-bold border-2 border-transparent bg-transparent text-midnight-ink opacity-70 hover:opacity-100 hover:bg-canvas-white hover:border-charcoal-border transition-all flex items-center gap-2 cursor-pointer';
                 
                 // Section switch
                 githubSection.classList.add('opacity-0');
-                setTimeout(() => {
+                tabSwitchTimer = setTimeout(() => {
                     githubSection.classList.add('hidden');
                     leetcodeSection.classList.remove('hidden');
                     setTimeout(() => {
@@ -2370,7 +2504,6 @@
                     syncEl.textContent = savedTime ? `Last synced: ${savedTime}` : 'Last synced: Cached';
                 }
             }
-        };
         };
 
         function normalizeLCData(raw) {

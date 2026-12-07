@@ -21,6 +21,14 @@
         const canvas = document.getElementById('hero-lanyard-canvas');
         const cardEl = document.getElementById('hero-hanging-card');
         const cardCompanyLabel = document.getElementById('hero-card-company-label');
+        const cardFrontFace = document.getElementById('hero-card-front');
+        const cardBackFace = document.getElementById('hero-card-back');
+        const qrLinkEl = document.getElementById('hero-card-qr-link');
+        const qrCanvasEl = document.getElementById('hero-card-qr-canvas');
+
+        // Configurable LinkedIn URL (kept in sync with portfolio profile)
+        const LINKEDIN_PROFILE_URL = 'https://www.linkedin.com/in/sagnik-chakraborty-0ab433364/';
+        const CLICK_DRAG_THRESHOLD = 6;    // Max pointer travel (px) to treat interaction as click vs drag
 
         // Inline Ribbon Editor Elements
         const editorEl = document.getElementById('ribbon-company-editor');
@@ -107,8 +115,338 @@
 
         let isDragging = false;
         let activePointerId = null;
+        let isFlipped = false;
+        let startedOnQrLink = false;
+        let suppressNextQrClick = false;
+        let maxPointerTravel = 0;
+        const pointerDownScreen = { x: 0, y: 0 };
         const dragPointer = { x: 0, y: 0 };
         const grabLocalCom = { x: 0, y: 0 }; // Grab point in card-local coords relative to COM
+
+        // ================= ZERO-DEPENDENCY ISO-18004 QR GENERATOR =================
+        function generateQRMatrix(text) {
+            const bytes = [];
+            for (let i = 0; i < text.length; i++) {
+                const code = text.charCodeAt(i);
+                if (code < 0x80) bytes.push(code);
+                else if (code < 0x800) {
+                    bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+                } else {
+                    bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+                }
+            }
+
+            // ECC Level M specs for Versions 1..6: [size, dataBytesPerBlock, eccBytesPerBlock, numBlocks, alignmentCoords]
+            const SPECS = [
+                null,
+                [21, 16, 10, 1, []],
+                [25, 28, 16, 1, [6, 18]],
+                [29, 44, 26, 1, [6, 22]],
+                [33, 32, 18, 2, [6, 26]],
+                [37, 43, 24, 2, [6, 30]],
+                [41, 27, 16, 4, [6, 34]]
+            ];
+
+            let ver = 1;
+            while (ver <= 6) {
+                const totalData = SPECS[ver][1] * SPECS[ver][3];
+                if (bytes.length + 2 <= totalData) break;
+                ver++;
+            }
+            if (ver > 6) return null;
+
+            const [size, dataPerBlock, eccPerBlock, numBlocks, alignCoords] = SPECS[ver];
+            const totalData = dataPerBlock * numBlocks;
+
+            // Encode Byte mode bit stream
+            const bits = [];
+            const pushBits = (val, len) => {
+                for (let b = len - 1; b >= 0; b--) bits.push((val >> b) & 1);
+            };
+            pushBits(0b0100, 4); // Byte mode indicator
+            pushBits(bytes.length, 8);
+            for (let i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
+            const maxBits = totalData * 8;
+            for (let i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
+            while (bits.length % 8 !== 0) bits.push(0);
+            const padBytes = [0xec, 0x11];
+            let pIdx = 0;
+            while (bits.length < maxBits) {
+                pushBits(padBytes[pIdx % 2], 8);
+                pIdx++;
+            }
+
+            const dataCodewords = [];
+            for (let i = 0; i < bits.length; i += 8) {
+                let v = 0;
+                for (let b = 0; b < 8; b++) v = (v << 1) | bits[i + b];
+                dataCodewords.push(v);
+            }
+
+            // GF(256) arithmetic (primitive poly 0x11d)
+            const gfExp = new Uint8Array(512);
+            const gfLog = new Uint8Array(256);
+            let x = 1;
+            for (let i = 0; i < 255; i++) {
+                gfExp[i] = x;
+                gfLog[x] = i;
+                x <<= 1;
+                if (x & 0x100) x ^= 0x11d;
+            }
+            for (let i = 255; i < 512; i++) gfExp[i] = gfExp[i - 255];
+            const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : gfExp[gfLog[a] + gfLog[b]];
+
+            // Generator polynomial for eccPerBlock
+            let gen = [1];
+            for (let i = 0; i < eccPerBlock; i++) {
+                const next = new Array(gen.length + 1).fill(0);
+                for (let j = 0; j < gen.length; j++) {
+                    next[j] ^= gen[j];
+                    next[j + 1] ^= gfMul(gen[j], gfExp[i]);
+                }
+                gen = next;
+            }
+
+            const dataBlocks = [];
+            const eccBlocks = [];
+            for (let b = 0; b < numBlocks; b++) {
+                const block = dataCodewords.slice(b * dataPerBlock, (b + 1) * dataPerBlock);
+                dataBlocks.push(block);
+                const msg = block.concat(new Array(eccPerBlock).fill(0));
+                for (let i = 0; i < block.length; i++) {
+                    const coef = msg[i];
+                    if (coef !== 0) {
+                        for (let j = 0; j < gen.length; j++) {
+                            msg[i + j] ^= gfMul(gen[j], coef);
+                        }
+                    }
+                }
+                eccBlocks.push(msg.slice(block.length));
+            }
+
+            const finalCodewords = [];
+            for (let i = 0; i < dataPerBlock; i++) {
+                for (let b = 0; b < numBlocks; b++) finalCodewords.push(dataBlocks[b][i]);
+            }
+            for (let i = 0; i < eccPerBlock; i++) {
+                for (let b = 0; b < numBlocks; b++) finalCodewords.push(eccBlocks[b][i]);
+            }
+
+            // Build matrix & function mask
+            const mat = Array.from({ length: size }, () => new Int8Array(size));
+            const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+            const setFunc = (r, c, val) => {
+                if (r >= 0 && r < size && c >= 0 && c < size) {
+                    mat[r][c] = val ? 1 : 0;
+                    isFunc[r][c] = 1;
+                }
+            };
+
+            const drawFinder = (top, left) => {
+                for (let dr = -1; dr <= 7; dr++) {
+                    for (let dc = -1; dc <= 7; dc++) {
+                        const r = top + dr, c = left + dc;
+                        if (r < 0 || r >= size || c < 0 || c >= size) continue;
+                        const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+                        const onBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+                        const inCore = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+                        setFunc(r, c, inOuter && (onBorder || inCore));
+                    }
+                }
+            };
+            drawFinder(0, 0);
+            drawFinder(0, size - 7);
+            drawFinder(size - 7, 0);
+
+            for (let i = 8; i < size - 8; i++) {
+                setFunc(6, i, i % 2 === 0);
+                setFunc(i, 6, i % 2 === 0);
+            }
+            setFunc(size - 8, 8, 1);
+
+            for (let i = 0; i < alignCoords.length; i++) {
+                for (let j = 0; j < alignCoords.length; j++) {
+                    const ar = alignCoords[i], ac = alignCoords[j];
+                    if (isFunc[ar][ac]) continue;
+                    for (let dr = -2; dr <= 2; dr++) {
+                        for (let dc = -2; dc <= 2; dc++) {
+                            const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+                            setFunc(ar + dr, ac + dc, dark);
+                        }
+                    }
+                }
+            }
+
+            // Reserve format info cells
+            for (let i = 0; i < 9; i++) {
+                if (i !== 6) {
+                    isFunc[8][i] = 1;
+                    isFunc[i][8] = 1;
+                }
+            }
+            for (let i = 0; i < 8; i++) {
+                isFunc[8][size - 1 - i] = 1;
+                if (i < 7) isFunc[size - 1 - i][8] = 1;
+            }
+
+            // Place data bits in zig-zag
+            const bitStream = [];
+            for (let i = 0; i < finalCodewords.length; i++) pushBits(finalCodewords[i], 8);
+            let bIdx = 0;
+            let upward = true;
+            for (let col = size - 1; col >= 1; col -= 2) {
+                if (col === 6) col--;
+                for (let step = 0; step < size; step++) {
+                    const r = upward ? (size - 1 - step) : step;
+                    for (let cOff = 0; cOff < 2; cOff++) {
+                        const c = col - cOff;
+                        if (!isFunc[r][c]) {
+                            mat[r][c] = bIdx < bitStream.length ? bitStream[bIdx++] : 0;
+                        }
+                    }
+                }
+                upward = !upward;
+            }
+
+            const applyMaskAndFormat = (grid, maskId) => {
+                for (let r = 0; r < size; r++) {
+                    for (let c = 0; c < size; c++) {
+                        if (isFunc[r][c]) continue;
+                        let inv = false;
+                        if (maskId === 0) inv = (r + c) % 2 === 0;
+                        else if (maskId === 1) inv = r % 2 === 0;
+                        else if (maskId === 2) inv = c % 3 === 0;
+                        else if (maskId === 3) inv = (r + c) % 3 === 0;
+                        else if (maskId === 4) inv = (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+                        else if (maskId === 5) inv = ((r * c) % 2) + ((r * c) % 3) === 0;
+                        else if (maskId === 6) inv = (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+                        else if (maskId === 7) inv = (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+                        if (inv) grid[r][c] ^= 1;
+                    }
+                }
+                // Format info for ECC M (00) + maskId (0..7)
+                const fmtData = (0b00 << 3) | maskId;
+                let rem = fmtData << 10;
+                for (let i = 4; i >= 0; i--) {
+                    if (rem & (1 << (i + 10))) rem ^= 0x537 << i;
+                }
+                const fmt = ((fmtData << 10) | rem) ^ 0x5412;
+                for (let i = 0; i <= 5; i++) {
+                    const bit = (fmt >> i) & 1;
+                    grid[8][i] = bit;
+                    grid[size - 1 - i][8] = bit;
+                }
+                grid[8][7] = (fmt >> 6) & 1;
+                grid[size - 7][8] = (fmt >> 6) & 1;
+                grid[8][8] = (fmt >> 7) & 1;
+                grid[8][size - 8] = (fmt >> 7) & 1;
+                grid[7][8] = (fmt >> 8) & 1;
+                grid[8][size - 7] = (fmt >> 8) & 1;
+                for (let i = 9; i < 15; i++) {
+                    const bit = (fmt >> i) & 1;
+                    grid[14 - i][8] = bit;
+                    grid[8][size - 15 + i] = bit;
+                }
+            };
+
+            const scorePenalty = (grid) => {
+                let p = 0;
+                for (let r = 0; r < size; r++) {
+                    let run = 1;
+                    for (let c = 1; c < size; c++) {
+                        if (grid[r][c] === grid[r][c - 1]) {
+                            run++;
+                            if (run === 5) p += 3;
+                            else if (run > 5) p++;
+                        } else run = 1;
+                    }
+                }
+                for (let c = 0; c < size; c++) {
+                    let run = 1;
+                    for (let r = 1; r < size; r++) {
+                        if (grid[r][c] === grid[r - 1][c]) {
+                            run++;
+                            if (run === 5) p += 3;
+                            else if (run > 5) p++;
+                        } else run = 1;
+                    }
+                }
+                for (let r = 0; r < size - 1; r++) {
+                    for (let c = 0; c < size - 1; c++) {
+                        const s = grid[r][c] + grid[r + 1][c] + grid[r][c + 1] + grid[r + 1][c + 1];
+                        if (s === 0 || s === 4) p += 3;
+                    }
+                }
+                return p;
+            };
+
+            let bestGrid = null;
+            let bestScore = Infinity;
+            for (let m = 0; m < 8; m++) {
+                const candidate = mat.map((row) => new Int8Array(row));
+                applyMaskAndFormat(candidate, m);
+                const sc = scorePenalty(candidate);
+                if (sc < bestScore) {
+                    bestScore = sc;
+                    bestGrid = candidate;
+                }
+            }
+            return bestGrid;
+        }
+
+        function renderLinkedInQR() {
+            if (!qrCanvasEl || !qrLinkEl) return;
+            qrLinkEl.href = LINKEDIN_PROFILE_URL;
+            const matrix = generateQRMatrix(LINKEDIN_PROFILE_URL);
+            if (!matrix) return;
+
+            const n = matrix.length;
+            const quiet = 2; // Inner quiet zone in modules (plus CSS padding on white container)
+            const totalModules = n + quiet * 2;
+            const targetCssSize = isMobile ? 96 : 116;
+            const scale = Math.max(2, Math.floor((targetCssSize * (window.devicePixelRatio || 1)) / totalModules));
+            const pxSize = totalModules * scale;
+
+            qrCanvasEl.width = pxSize;
+            qrCanvasEl.height = pxSize;
+            const qCtx = qrCanvasEl.getContext('2d');
+            if (!qCtx) return;
+
+            qCtx.fillStyle = '#ffffff';
+            qCtx.fillRect(0, 0, pxSize, pxSize);
+            qCtx.fillStyle = '#111111';
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    if (matrix[r][c]) {
+                        qCtx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+                    }
+                }
+            }
+        }
+
+        function setCardFlipped(nextFlipped) {
+            isFlipped = Boolean(nextFlipped);
+            cardEl.classList.toggle('is-flipped', isFlipped);
+            cardEl.setAttribute('aria-pressed', isFlipped ? 'true' : 'false');
+            if (cardFrontFace) cardFrontFace.setAttribute('aria-hidden', isFlipped ? 'true' : 'false');
+            if (cardBackFace) cardBackFace.setAttribute('aria-hidden', isFlipped ? 'false' : 'true');
+            if (qrLinkEl) qrLinkEl.tabIndex = isFlipped ? 0 : -1;
+        }
+
+        function toggleCardFlip() {
+            setCardFlipped(!isFlipped);
+        }
+
+        let isHoveringCard = false;
+        let glareRafId = null;
+        const DEFAULT_GLARE = { x: 32, y: 24, opacity: 0.6 };
+        const currentGlare = { x: DEFAULT_GLARE.x, y: DEFAULT_GLARE.y, opacity: DEFAULT_GLARE.opacity };
+        const targetGlare = { x: DEFAULT_GLARE.x, y: DEFAULT_GLARE.y, opacity: DEFAULT_GLARE.opacity };
+        const prefersReducedMotion = Boolean(
+            typeof window !== 'undefined' &&
+            window.matchMedia &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        );
 
         // Recruiter Company Name State
         let recruiterCompanyName = '';
@@ -220,20 +558,18 @@
 
             if (cardCompanyLabel) {
                 if (recruiterCompanyName) {
-                    cardCompanyLabel.textContent = `${recruiterCompanyName.toUpperCase()} // PASS`;
-                    cardCompanyLabel.classList.remove('text-neutral-500');
-                    cardCompanyLabel.classList.add('text-accent-green');
+                    cardCompanyLabel.textContent = recruiterCompanyName.toUpperCase();
+                    cardCompanyLabel.style.color = '#A3E635';
                 } else {
-                    cardCompanyLabel.textContent = '2026 // ID';
+                    cardCompanyLabel.textContent = 'DIGITAL ID';
+                    cardCompanyLabel.style.color = '#A1A1AA';
                 }
             }
 
             render();
         }
 
-        if (recruiterCompanyName) {
-            updateCompanyBranding(recruiterCompanyName);
-        }
+        // Branding will be applied after updateDimensions(true) during initialization
 
         // ================= RIBBON HIT DETECTION & INLINE EDITING =================
         function distToSegment(px, py, ax, ay, bx, by) {
@@ -349,8 +685,63 @@
         // ================= POINTER / TOUCH INTERACTION =================
         const dragHint = document.getElementById('hero-card-drag-hint');
 
+        function applyGlareVariables() {
+            const streak = Math.max(6, Math.min(94, currentGlare.x * 0.65 + currentGlare.y * 0.35 + cardAngle * 14));
+            cardEl.style.setProperty('--glare-x', `${currentGlare.x.toFixed(1)}%`);
+            cardEl.style.setProperty('--glare-y', `${currentGlare.y.toFixed(1)}%`);
+            cardEl.style.setProperty('--glare-x-back', `${(100 - currentGlare.x).toFixed(1)}%`);
+            cardEl.style.setProperty('--streak-pos', `${streak.toFixed(1)}%`);
+            cardEl.style.setProperty('--streak-pos-back', `${(100 - streak).toFixed(1)}%`);
+            cardEl.style.setProperty('--glare-opacity', currentGlare.opacity.toFixed(2));
+        }
+
+        function stepGlare() {
+            glareRafId = null;
+            if (prefersReducedMotion) {
+                currentGlare.x = targetGlare.x;
+                currentGlare.y = targetGlare.y;
+                currentGlare.opacity = targetGlare.opacity;
+                applyGlareVariables();
+                return;
+            }
+
+            const ease = 0.16;
+            const dx = targetGlare.x - currentGlare.x;
+            const dy = targetGlare.y - currentGlare.y;
+            const dOp = targetGlare.opacity - currentGlare.opacity;
+
+            if (Math.abs(dx) < 0.08 && Math.abs(dy) < 0.08 && Math.abs(dOp) < 0.005) {
+                currentGlare.x = targetGlare.x;
+                currentGlare.y = targetGlare.y;
+                currentGlare.opacity = targetGlare.opacity;
+                applyGlareVariables();
+                return;
+            }
+
+            currentGlare.x += dx * ease;
+            currentGlare.y += dy * ease;
+            currentGlare.opacity += dOp * ease;
+            applyGlareVariables();
+
+            if (!animFrameId) {
+                glareRafId = requestAnimationFrame(stepGlare);
+            }
+        }
+
+        function scheduleGlareUpdate() {
+            if (!animFrameId && !glareRafId) {
+                glareRafId = requestAnimationFrame(stepGlare);
+            }
+        }
+
         function onCardPointerDown(e) {
             if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+            startedOnQrLink = Boolean(isFlipped && qrLinkEl && qrLinkEl.contains(e.target));
+            suppressNextQrClick = false;
+            maxPointerTravel = 0;
+            pointerDownScreen.x = e.clientX;
+            pointerDownScreen.y = e.clientY;
 
             e.preventDefault();
             closeRibbonEditor();
@@ -362,10 +753,6 @@
             if (dragHint) {
                 dragHint.style.opacity = '0';
             }
-
-            try {
-                cardEl.setPointerCapture(e.pointerId);
-            } catch (_) {}
 
             const heroRect = heroSection.getBoundingClientRect();
             dragPointer.x = e.clientX - heroRect.left;
@@ -386,6 +773,19 @@
             if (!isDragging) return;
             if (activePointerId !== null && e.pointerId !== activePointerId) return;
 
+            const travel = Math.hypot(e.clientX - pointerDownScreen.x, e.clientY - pointerDownScreen.y);
+            if (travel > maxPointerTravel) {
+                maxPointerTravel = travel;
+            }
+            if (maxPointerTravel > CLICK_DRAG_THRESHOLD) {
+                suppressNextQrClick = true;
+                try {
+                    if (!cardEl.hasPointerCapture(e.pointerId)) {
+                        cardEl.setPointerCapture(e.pointerId);
+                    }
+                } catch (_) {}
+            }
+
             const heroRect = heroSection.getBoundingClientRect();
             dragPointer.x = e.clientX - heroRect.left;
             dragPointer.y = e.clientY - heroRect.top;
@@ -397,7 +797,11 @@
                 return;
             }
 
+            const wasCleanClick = Boolean(e && e.type === 'pointerup' && maxPointerTravel <= CLICK_DRAG_THRESHOLD);
+            const clickedQr = startedOnQrLink;
+
             isDragging = false;
+            startedOnQrLink = false;
             const pid = activePointerId;
             activePointerId = null;
             cardEl.style.cursor = 'grab';
@@ -409,9 +813,56 @@
                     }
                 } catch (_) {}
             }
+
+            if (wasCleanClick && !clickedQr) {
+                toggleCardFlip();
+            }
+        }
+
+        function onCardKeydown(e) {
+            if (qrLinkEl && document.activeElement === qrLinkEl) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleCardFlip();
+            }
+        }
+
+        if (qrLinkEl) {
+            qrLinkEl.addEventListener('click', (e) => {
+                if (suppressNextQrClick) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    suppressNextQrClick = false;
+                }
+            });
+        }
+
+        function onCardHoverMove(e) {
+            if (e.pointerType === 'touch') return;
+            const rect = cardEl.getBoundingClientRect();
+            if (!rect || rect.width <= 0 || rect.height <= 0) return;
+
+            isHoveringCard = true;
+            const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+            targetGlare.x = nx * 100;
+            targetGlare.y = ny * 100;
+            targetGlare.opacity = 1;
+            scheduleGlareUpdate();
+        }
+
+        function onCardHoverLeave() {
+            isHoveringCard = false;
+            targetGlare.x = DEFAULT_GLARE.x;
+            targetGlare.y = DEFAULT_GLARE.y;
+            targetGlare.opacity = DEFAULT_GLARE.opacity;
+            scheduleGlareUpdate();
         }
 
         cardEl.addEventListener('pointerdown', onCardPointerDown);
+        cardEl.addEventListener('pointermove', onCardHoverMove, { passive: true });
+        cardEl.addEventListener('pointerleave', onCardHoverLeave);
+        cardEl.addEventListener('keydown', onCardKeydown);
         cardEl.addEventListener('lostpointercapture', endDrag);
         window.addEventListener('pointermove', onWindowPointerMove, { passive: true });
         window.addEventListener('pointerup', endDrag);
@@ -740,6 +1191,12 @@
             const cardLeft = slotPos.x - cardWidth * 0.5;
             const cardTop = slotPos.y - slotOffset;
             cardEl.style.transform = `translate3d(${cardLeft.toFixed(2)}px, ${cardTop.toFixed(2)}px, 0px) rotate(${cardAngle.toFixed(4)}rad)`;
+            if (isHoveringCard || Math.abs(targetGlare.x - currentGlare.x) > 0.08 || Math.abs(cardAngle) > 0.002) {
+                currentGlare.x += (targetGlare.x - currentGlare.x) * 0.16;
+                currentGlare.y += (targetGlare.y - currentGlare.y) * 0.16;
+                currentGlare.opacity += (targetGlare.opacity - currentGlare.opacity) * 0.16;
+                applyGlareVariables();
+            }
             renderRubberLanyard();
         }
 
@@ -829,6 +1286,10 @@
 
         // Initialize & start
         updateDimensions(true);
+        if (recruiterCompanyName) {
+            updateCompanyBranding(recruiterCompanyName);
+        }
+        renderLinkedInQR();
         render();
         wakePhysics();
     }
